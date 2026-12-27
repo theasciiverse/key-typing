@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """drive.py SOCKET SESSION: plays key in a tmux pane like a person.
 
-A look through the themes, then 25 words and a short quote, read off the
-screen and typed at about 80 words per minute with a seeded rhythm, a few
+A look through the themes, then 25 words and a medium quote, read off the
+screen and typed at about 105 words per minute with a seeded rhythm, a few
 typos fixed on the way, each with its results. Run by record-preview.sh
 while asciinema records the pane."""
 import random, subprocess, sys, time

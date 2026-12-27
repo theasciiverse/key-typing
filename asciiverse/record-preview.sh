@@ -1,6 +1,6 @@
 #!/bin/sh
 # Records the 100x30 catalog preview, asciiverse/key-typing.cast
-# (hub/RECORDING.md): the themes, 25 words and a short quote, played by
+# (hub/RECORDING.md): the themes, 25 words and a medium quote, played by
 # asciiverse/drive.py. asciinema records a tmux pane (own socket, no status
 # line, no user config) that drive.py reads and types into. Needs
 # asciinema 3 and tmux.
