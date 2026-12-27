@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use ratatui::DefaultTerminal;
 use ratatui::crossterm::event::{self, Event};
 
-use key::app::App;
+use key::app::{App, Screen};
 use key::cli::{self, Cli};
 use key::config::{Config, Paths};
 use key::content::Rng;
@@ -77,6 +77,11 @@ fn real_main() -> Result<ExitCode, String> {
 
 /// Load state, take over the terminal, run the event loop and restore it.
 fn run(cli: Cli) -> Result<(), String> {
+    // RUST_LOG=debug key 2>key.log; silent without RUST_LOG
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("off"))
+        .format_timestamp_millis()
+        .init();
+    log::info!("key {} starting: {cli:?}", env!("CARGO_PKG_VERSION"));
     let paths = Paths::from_env();
     // Config and history are always read, even with --no-save.
     let mut config = Config::load(&paths.config);
@@ -97,9 +102,11 @@ fn run(cli: Cli) -> Result<(), String> {
 }
 
 fn event_loop(terminal: &mut DefaultTerminal, app: &mut App) -> io::Result<()> {
+    let mut session = SessionLog::default();
     loop {
         let now = Instant::now();
         app.tick(now);
+        session.record(app, now);
         if app.dirty {
             terminal.draw(|frame| ui::draw(frame.buffer_mut(), app, now))?;
             app.dirty = false;
@@ -124,7 +131,45 @@ fn event_loop(terminal: &mut DefaultTerminal, app: &mut App) -> io::Result<()> {
     }
 }
 
+/// The session log: changes of screen, results, and a snapshot of a running
+/// test every half second. It only reads the app.
+#[derive(Default)]
+struct SessionLog {
+    screen: Option<Screen>,
+    snapshot: Option<Instant>,
+}
+
+impl SessionLog {
+    fn record(&mut self, app: &App, now: Instant) {
+        if !log::log_enabled!(log::Level::Info) {
+            return;
+        }
+        if self.screen != Some(app.screen) {
+            self.screen = Some(app.screen);
+            log::info!("screen {:?}, {}", app.screen, app.current_descriptor());
+            if let (Screen::Results, Some(view)) = (app.screen, &app.results) {
+                log::info!(
+                    "result {:.1} wpm, personal best: {}",
+                    view.result.wpm,
+                    view.is_personal_best
+                );
+            }
+        }
+        let due = self
+            .snapshot
+            .is_none_or(|last| now.duration_since(last) >= Duration::from_millis(500));
+        if app.test.is_some() && due {
+            self.snapshot = Some(now);
+            log::debug!("typing, {}", app.timer_label(now));
+        }
+        if app.should_quit {
+            log::info!("quit");
+        }
+    }
+}
+
 fn dispatch(app: &mut App, event: Event) {
+    log::debug!("event {event:?}");
     match event {
         Event::Key(key) => app.handle_key(key, Instant::now()),
         Event::Resize(_, _) => app.dirty = true,
